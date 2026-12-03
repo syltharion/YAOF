@@ -26,9 +26,11 @@ die() {
 case "$TARGET" in
     x86)
         ARCH="x86_64"
+        GOARCH="amd64"
         ;;
     rockchip)
         ARCH="aarch64_generic"
+        GOARCH="arm64"
         ;;
     *)
         die "Unsupported target: ${TARGET}"
@@ -253,6 +255,52 @@ while IFS= read -r line || [ -n "$line" ]; do
                 RELEASE_PKGS+=("$rpkg")
             done
             ;;
+        bin-tarball)
+            [ "${#ftokens[@]}" -ge 6 ] || die "Invalid bin-tarball line in ${FEEDS_CONF}: ${line}"
+            repo="${ftokens[1]}"
+            tag="${ftokens[2]}"
+            asset_regex="${ftokens[3]//\{ARCH\}/${ARCH}}"
+            asset_regex="${asset_regex//\{GOARCH\}/${GOARCH}}"
+            tar_member="${ftokens[4]}"
+            dest_path="${ftokens[5]}"
+
+            if [ "$tag" = "latest" ]; then
+                tag="$(curl -fsSI --retry 3 --retry-delay 2 "https://github.com/${repo}/releases/latest" \
+                    | grep -i '^location:' | head -n 1 | tr -d '\r' | sed -E 's|.*/tag/([^[:space:]]+).*|\1|' || true)"
+                [ -n "$tag" ] || die "Failed to resolve latest release tag for ${repo}"
+            fi
+
+            assets="$(curl -fsSL --retry 3 --retry-delay 2 "https://github.com/${repo}/releases/expanded_assets/${tag}" \
+                | grep -oE "href=\"/${repo}/releases/download/[^\"]+\"" \
+                | sed -E 's|.*/([^/]+)"$|\1|' | sort -u || true)"
+            [ -n "$assets" ] || die "No release assets found in ${repo} release ${tag}"
+
+            matched_asset="$(printf '%s\n' "$assets" | grep -E "$asset_regex" | head -n 1 || true)"
+            if [ -z "$matched_asset" ]; then
+                log "Available assets in ${repo} (${tag}):"
+                printf '%s\n' "$assets" >&2
+                die "No asset matching '${asset_regex}' in ${repo} (${tag})"
+            fi
+
+            tar_url="https://github.com/${repo}/releases/download/${tag}/${matched_asset}"
+            log "Downloading prebuilt binary tarball: ${tar_url}"
+            tmp_tar_dir="$(mktemp -d)"
+            curl -fsSL --retry 3 --retry-delay 2 "$tar_url" -o "${tmp_tar_dir}/${matched_asset}" \
+                || { rm -rf "$tmp_tar_dir"; die "Failed to download ${tar_url}"; }
+            tar -xf "${tmp_tar_dir}/${matched_asset}" -C "$tmp_tar_dir"
+
+            if [ ! -f "${tmp_tar_dir}/${tar_member}" ]; then
+                rm -rf "$tmp_tar_dir"
+                die "Expected archive member not found: ${tar_member} in ${tar_url}"
+            fi
+
+            dest_file="${OUT_DIR}/overlay/${dest_path#/}"
+            mkdir -p "$(dirname "$dest_file")"
+            cp -vf "${tmp_tar_dir}/${tar_member}" "$dest_file"
+            chmod 0755 "$dest_file"
+            rm -rf "$tmp_tar_dir"
+            [ -s "$dest_file" ] || die "Extracted binary is empty or missing: ${dest_file}"
+            ;;
         *)
             die "Unsupported feed type in ${FEEDS_CONF}: ${line}"
             ;;
@@ -424,6 +472,10 @@ ls -la "$OUT_DIR"
 if [ -d "${OUT_DIR}/i18n" ]; then
     log "Collected i18n LMO files:"
     ls -la "${OUT_DIR}/i18n"
+fi
+if [ -d "${OUT_DIR}/overlay" ]; then
+    log "Collected custom overlay files:"
+    find "${OUT_DIR}/overlay" -type f -exec ls -lh {} +
 fi
 log "Collected SDK keys:"
 ls -la "${OUT_DIR}/keys"

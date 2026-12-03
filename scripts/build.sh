@@ -174,6 +174,11 @@ if [ -d "${LOCAL_PKG_DIR}/i18n" ] && compgen -G "${LOCAL_PKG_DIR}/i18n/*.lmo" >/
     chmod 0644 "${OVERLAY_DIR}/usr/lib/lua/luci/i18n/"*.lmo
 fi
 
+if [ -d "${LOCAL_PKG_DIR}/overlay" ]; then
+    log "Injecting custom overlay files from ${LOCAL_PKG_DIR}/overlay..."
+    cp -af "${LOCAL_PKG_DIR}/overlay/." "$OVERLAY_DIR/"
+fi
+
 mkdir -p "${OVERLAY_DIR}/usr/bin"
 FUCK_URL="https://raw.githubusercontent.com/QiuSimons/OpenWrt-Add/master/core/tools/clean-overlay.sh"
 log "Fetching fuck utility: ${FUCK_URL}"

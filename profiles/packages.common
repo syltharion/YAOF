@@ -41,7 +41,8 @@ luci-app-flowcone
 
 # Network & Routing
 luci-app-sqm
-adguardhome
+# adguardhome binary pre-bundled at /usr/bin/AdGuardHome/AdGuardHome via custom-feeds.conf (avoids official init.d/path conflict)
+ca-bundle
 luci-app-watchcat
 luci-app-bandix
 luci-app-arpbind
