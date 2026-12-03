@@ -209,6 +209,19 @@ while IFS= read -r line || [ -n "$line" ]; do
             normalize_apk_file "${SDK_DIR}/staging_dir/host/bin/apk" "${OUT_DIR}/${matched_asset}"
             RELEASE_PKGS+=("$rpkg")
             ;;
+        apk-url)
+            [ "${#ftokens[@]}" -ge 3 ] || die "Invalid apk-url line in ${FEEDS_CONF}: ${line}"
+            rpkg="${ftokens[1]}"
+            apk_url="${ftokens[2]//\{ARCH\}/${ARCH}}"
+            apk_base="$(basename "${apk_url%%\?*}")"
+            [ -n "$apk_base" ] || die "Invalid apk-url filename in ${FEEDS_CONF}: ${line}"
+
+            log "Downloading direct prebuilt APK (${rpkg}): ${apk_url}"
+            curl -fsSL --retry 3 --retry-delay 2 "$apk_url" -o "${OUT_DIR}/${apk_base}" \
+                || die "Failed to download ${apk_url}"
+            normalize_apk_file "${SDK_DIR}/staging_dir/host/bin/apk" "${OUT_DIR}/${apk_base}"
+            RELEASE_PKGS+=("$rpkg")
+            ;;
         apk-tarball)
             [ "${#ftokens[@]}" -ge 5 ] || die "Invalid apk-tarball line in ${FEEDS_CONF}: ${line}"
             repo="${ftokens[1]}"

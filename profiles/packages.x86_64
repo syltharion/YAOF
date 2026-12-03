@@ -28,8 +28,10 @@ i915-firmware-dmc
 -kmod-tcp-bbr
 kmod-tcp-bbr3
 
-# Podman & Terminal (X86 Only)
-podman
-luci-app-podman
-luci-i18n-podman-zh-cn
+# Docker & Terminal (X86 Only)
+docker
+dockerd
+docker-compose
+luci-app-dockerman
+luci-i18n-dockerman-zh-cn
 ttyd

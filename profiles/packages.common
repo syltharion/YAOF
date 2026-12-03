@@ -28,7 +28,6 @@ luci-i18n-watchcat-zh-cn
 luci-i18n-tailscale-community-zh-cn
 luci-i18n-samba4-zh-cn
 luci-i18n-upnp-zh-cn
-luci-i18n-airconnect-zh-cn
 luci-i18n-filemanager-zh-cn
 luci-i18n-partexp-zh-cn
 
@@ -54,7 +53,6 @@ qrencode
 luci-app-tailscale-community
 luci-app-samba4
 luci-app-upnp
-luci-app-airconnect
 
 # System & Filesystem
 ethtool

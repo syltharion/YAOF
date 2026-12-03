@@ -210,6 +210,12 @@ load_packages() {
 }
 
 PACKAGES="$(load_packages "${ROOT_DIR}/profiles/packages.common") $(load_packages "${ROOT_DIR}/profiles/${PACKAGES_PROFILE}")"
+if printf '%s\n' $PACKAGES | grep -qxF "dockerd" && [ -d "${ROOT_DIR}/profiles/dockerd-nftables" ]; then
+    log "Applying native nftables dockerd init/config overlay..."
+    cp -af "${ROOT_DIR}/profiles/dockerd-nftables/." "$OVERLAY_DIR/"
+    chmod 0755 "${OVERLAY_DIR}/etc/init.d/dockerd"
+    chmod 0644 "${OVERLAY_DIR}/etc/config/dockerd"
+fi
 BUILD_LOG="${WORK_DIR}/build.log"
 SKIPPED_PACKAGES=""
 MAX_SKIP_ROUNDS=5
