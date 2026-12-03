@@ -20,7 +20,6 @@ luci-i18n-nikki-zh-cn
 luci-i18n-daeuniverse-zh-cn
 luci-i18n-flowcone-zh-cn
 luci-i18n-sqm-zh-cn
-luci-i18n-mosdns-zh-cn
 luci-i18n-mwan3-zh-cn
 luci-i18n-bandix-zh-cn
 luci-i18n-arpbind-zh-cn
@@ -42,7 +41,6 @@ luci-app-flowcone
 
 # Network & Routing
 luci-app-sqm
-luci-app-mosdns
 adguardhome
 luci-app-watchcat
 luci-app-bandix
@@ -92,3 +90,6 @@ luci-app-mwan3
 vlmcsd
 luci-app-vlmcsd
 luci-i18n-vlmcsd-zh-cn
+mosdns
+luci-app-mosdns
+luci-i18n-mosdns-zh-cn

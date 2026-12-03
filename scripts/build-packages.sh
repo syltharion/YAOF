@@ -197,6 +197,52 @@ while IFS= read -r line || [ -n "$line" ]; do
             normalize_apk_file "${SDK_DIR}/staging_dir/host/bin/apk" "${OUT_DIR}/${matched_asset}"
             RELEASE_PKGS+=("$rpkg")
             ;;
+        apk-tarball)
+            [ "${#ftokens[@]}" -ge 5 ] || die "Invalid apk-tarball line in ${FEEDS_CONF}: ${line}"
+            repo="${ftokens[1]}"
+            tag="${ftokens[2]}"
+            asset_regex="${ftokens[3]//\{ARCH\}/${ARCH}}"
+
+            if [ "$tag" = "latest" ]; then
+                tag="$(curl -fsSI --retry 3 --retry-delay 2 "https://github.com/${repo}/releases/latest" \
+                    | grep -i '^location:' | head -n 1 | tr -d '\r' | sed -E 's|.*/tag/([^[:space:]]+).*|\1|' || true)"
+                [ -n "$tag" ] || die "Failed to resolve latest release tag for ${repo}"
+            fi
+
+            assets="$(curl -fsSL --retry 3 --retry-delay 2 "https://github.com/${repo}/releases/expanded_assets/${tag}" \
+                | grep -oE "href=\"/${repo}/releases/download/[^\"]+\"" \
+                | sed -E 's|.*/([^/]+)"$|\1|' | sort -u || true)"
+            [ -n "$assets" ] || die "No release assets found in ${repo} release ${tag}"
+
+            matched_asset="$(printf '%s\n' "$assets" | grep -E "$asset_regex" | head -n 1 || true)"
+            if [ -z "$matched_asset" ]; then
+                log "Available assets in ${repo} (${tag}):"
+                printf '%s\n' "$assets" >&2
+                die "No asset matching '${asset_regex}' in ${repo} (${tag})"
+            fi
+
+            tar_url="https://github.com/${repo}/releases/download/${tag}/${matched_asset}"
+            log "Downloading prebuilt APK tarball: ${tar_url}"
+            tmp_tar_dir="$(mktemp -d)"
+            curl -fsSL --retry 3 --retry-delay 2 "$tar_url" -o "${tmp_tar_dir}/${matched_asset}" \
+                || { rm -rf "$tmp_tar_dir"; die "Failed to download ${tar_url}"; }
+            tar -xf "${tmp_tar_dir}/${matched_asset}" -C "$tmp_tar_dir"
+
+            extracted_count=0
+            while IFS= read -r extracted_apk; do
+                dest_apk="${OUT_DIR}/$(basename "$extracted_apk")"
+                cp -vf "$extracted_apk" "$dest_apk"
+                normalize_apk_file "${SDK_DIR}/staging_dir/host/bin/apk" "$dest_apk"
+                extracted_count=$((extracted_count + 1))
+            done < <(find "$tmp_tar_dir" -type f -name '*.apk')
+            rm -rf "$tmp_tar_dir"
+
+            [ "$extracted_count" -gt 0 ] || die "No .apk files found inside ${tar_url}"
+
+            for rpkg in "${ftokens[@]:4}"; do
+                RELEASE_PKGS+=("$rpkg")
+            done
+            ;;
         *)
             die "Unsupported feed type in ${FEEDS_CONF}: ${line}"
             ;;

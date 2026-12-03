@@ -147,6 +147,13 @@ if [ -d "$LOCAL_PKG_DIR" ] && compgen -G "${LOCAL_PKG_DIR}/*.apk" >/dev/null; th
         done
     fi
 
+    log "Building local package index and prioritizing local APKs over remote feeds..."
+    make -C "$IB_DIR" package_index
+    LOCAL_FEED_PATH="${IB_DIR}/packages/packages.adb"
+    if [ -f "$LOCAL_FEED_PATH" ] && ! grep -qxF "$LOCAL_FEED_PATH" "${IB_DIR}/repositories"; then
+        sed -i "1i ${LOCAL_FEED_PATH}" "${IB_DIR}/repositories"
+    fi
+
     if [ -f "${LOCAL_PKG_DIR}/required-packages.txt" ]; then
         REQUIRED_CUSTOM_PKGS="$(grep -v '^[[:space:]]*#' "${LOCAL_PKG_DIR}/required-packages.txt" | grep -v '^[[:space:]]*$' | tr '\n' ' ' || true)"
     fi
