@@ -103,6 +103,26 @@ if ! grep -qxF "$FEED_URL" "${IB_DIR}/repositories"; then
     sed -i "1i ${FEED_URL}" "${IB_DIR}/repositories"
 fi
 
+LOCAL_PKG_DIR="${LOCAL_PKG_DIR:-${ROOT_DIR}/custom-packages}"
+REQUIRED_CUSTOM_PKGS=""
+if [ -d "$LOCAL_PKG_DIR" ] && compgen -G "${LOCAL_PKG_DIR}/*.apk" >/dev/null; then
+    log "Injecting local custom APK packages from ${LOCAL_PKG_DIR}..."
+    mkdir -p "${IB_DIR}/packages"
+    cp -vf "${LOCAL_PKG_DIR}"/*.apk "${IB_DIR}/packages/"
+    # Remove stale index files so ImageBuilder regenerates packages/packages.adb via apk mkndx
+    rm -f "${IB_DIR}/packages/packages.adb" "${IB_DIR}/packages/index.json"
+
+    if [ -d "${LOCAL_PKG_DIR}/keys" ]; then
+        for pub in "${LOCAL_PKG_DIR}"/keys/*.pem "${LOCAL_PKG_DIR}"/keys/*.pub; do
+            [ -f "$pub" ] && cp -vf "$pub" "${IB_DIR}/keys/"
+        done
+    fi
+
+    if [ -f "${LOCAL_PKG_DIR}/required-packages.txt" ]; then
+        REQUIRED_CUSTOM_PKGS="$(grep -v '^[[:space:]]*#' "${LOCAL_PKG_DIR}/required-packages.txt" | grep -v '^[[:space:]]*$' | tr '\n' ' ' || true)"
+    fi
+fi
+
 OVERLAY_DIR="${WORK_DIR}/overlay"
 rm -rf "$OVERLAY_DIR"
 mkdir -p "$OVERLAY_DIR"
@@ -190,6 +210,14 @@ done
 
 if [ -n "$SKIPPED_PACKAGES" ]; then
     log "WARNING: Firmware built without unavailable package(s): ${SKIPPED_PACKAGES}"
+fi
+
+if [ -n "$REQUIRED_CUSTOM_PKGS" ] && [ -n "$SKIPPED_PACKAGES" ]; then
+    for req_pkg in $REQUIRED_CUSTOM_PKGS; do
+        if printf '%s\n' $SKIPPED_PACKAGES | grep -qxF -- "$req_pkg"; then
+            die "Required custom package was skipped during image build: ${req_pkg}. See ${BUILD_LOG}"
+        fi
+    done
 fi
 
 IB_BIN_DIR="${IB_DIR}/bin/targets/${TARGET}/${SUBTARGET}"

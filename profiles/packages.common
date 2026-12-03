@@ -70,3 +70,12 @@ kmod-usb-net-cdc-ether
 dnsmasq-full
 -luci-app-attendedsysupgrade
 -attendedsysupgrade-common
+
+# Custom Packages
+lucky
+luci-app-lucky
+luci-i18n-lucky-zh-cn
+kmod-oaf
+appfilter
+luci-app-oaf
+luci-i18n-oaf-zh-cn
