@@ -179,6 +179,13 @@ if [ -d "${LOCAL_PKG_DIR}/overlay" ]; then
     cp -af "${LOCAL_PKG_DIR}/overlay/." "$OVERLAY_DIR/"
 fi
 
+if [ -f "${LOCAL_PKG_DIR}/overlay-exec.txt" ]; then
+    while IFS= read -r rel_exec || [ -n "$rel_exec" ]; do
+        [ -n "$rel_exec" ] && [ -f "${OVERLAY_DIR}/${rel_exec}" ] || continue
+        chmod 0755 "${OVERLAY_DIR}/${rel_exec}"
+    done < "${LOCAL_PKG_DIR}/overlay-exec.txt"
+fi
+
 mkdir -p "${OVERLAY_DIR}/usr/bin"
 FUCK_URL="https://raw.githubusercontent.com/QiuSimons/OpenWrt-Add/master/core/tools/clean-overlay.sh"
 log "Fetching fuck utility: ${FUCK_URL}"

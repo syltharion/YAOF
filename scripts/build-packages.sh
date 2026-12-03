@@ -300,6 +300,7 @@ while IFS= read -r line || [ -n "$line" ]; do
             chmod 0755 "$dest_file"
             rm -rf "$tmp_tar_dir"
             [ -s "$dest_file" ] || die "Extracted binary is empty or missing: ${dest_file}"
+            printf '%s\n' "${dest_path#/}" >> "${OUT_DIR}/overlay-exec.txt"
             ;;
         *)
             die "Unsupported feed type in ${FEEDS_CONF}: ${line}"
