@@ -20,7 +20,7 @@ luci-i18n-nikki-zh-cn
 luci-i18n-daeuniverse-zh-cn
 luci-i18n-flowcone-zh-cn
 luci-i18n-sqm-zh-cn
-luci-i18n-mwan3-zh-cn
+# luci-i18n-mwan3-zh-cn replaced by full profiles/i18n/mwan3.zh-cn.po -> mwan3.zh-cn.lmo
 luci-i18n-bandix-zh-cn
 luci-i18n-arpbind-zh-cn
 luci-i18n-ap-modem-zh-cn

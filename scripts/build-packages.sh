@@ -14,6 +14,15 @@ if [ -z "$TARGET" ] || [ -z "$SUBTARGET" ] || [ -z "$VERSION" ]; then
     exit 1
 fi
 
+log() {
+    printf '[%s] %s\n' "$(date +'%T')" "$*"
+}
+
+die() {
+    printf '[%s] ERROR: %s\n' "$(date +'%T')" "$*" >&2
+    exit 1
+}
+
 case "$TARGET" in
     x86)
         ARCH="x86_64"
@@ -25,15 +34,6 @@ case "$TARGET" in
         die "Unsupported target: ${TARGET}"
         ;;
 esac
-
-log() {
-    printf '[%s] %s\n' "$(date +'%T')" "$*"
-}
-
-die() {
-    printf '[%s] ERROR: %s\n' "$(date +'%T')" "$*" >&2
-    exit 1
-}
 
 normalize_apk_file() {
     local apk_bin="$1"
@@ -149,16 +149,26 @@ while IFS= read -r line || [ -n "$line" ]; do
             url="${ftokens[2]}"
             branch="${ftokens[3]}"
             subdir="${ftokens[4]}"
+            commit="${ftokens[5]:-}"
             dest="${CUSTOM_SRC_DIR}/${pkg_dir}"
             mkdir -p "$CUSTOM_SRC_DIR"
 
-            log "Sparse-cloning '${subdir}' as '${pkg_dir}' from ${url} (${branch})..."
             tmp_sparse="$(mktemp -d)"
-            git clone --depth=1 --filter=blob:none --sparse --branch "$branch" "$url" "$tmp_sparse"
-            git -C "$tmp_sparse" sparse-checkout set "$subdir"
+            if [ -n "$commit" ]; then
+                log "Sparse-cloning '${subdir}' as '${pkg_dir}' from ${url} (${branch}@${commit})..."
+                git init -q "$tmp_sparse"
+                git -C "$tmp_sparse" remote add origin "$url"
+                git -C "$tmp_sparse" sparse-checkout set "$subdir"
+                git -C "$tmp_sparse" fetch --depth=1 --filter=blob:none origin "$commit"
+                git -C "$tmp_sparse" checkout --detach FETCH_HEAD
+            else
+                log "Sparse-cloning '${subdir}' as '${pkg_dir}' from ${url} (${branch})..."
+                git clone --depth=1 --filter=blob:none --sparse --branch "$branch" "$url" "$tmp_sparse"
+                git -C "$tmp_sparse" sparse-checkout set "$subdir"
+            fi
             [ -d "${tmp_sparse}/${subdir}" ] || {
                 rm -rf "$tmp_sparse"
-                die "Sparse subdir not found: ${subdir} in ${url} (${branch})"
+                die "Sparse subdir not found: ${subdir} in ${url} (${branch}${commit:+@${commit}})"
             }
             rm -rf "$dest"
             mv "${tmp_sparse}/${subdir}" "$dest"
@@ -339,6 +349,38 @@ for spec in "${SPECS[@]}"; do
     fi
 done
 
+I18N_SRC_DIR="${ROOT_DIR}/profiles/i18n"
+if [ -d "$I18N_SRC_DIR" ] && compgen -G "${I18N_SRC_DIR}/*.po" >/dev/null; then
+    PO2LMO_BIN=""
+    for candidate in \
+        "${SDK_DIR}/staging_dir/hostpkg/bin/po2lmo" \
+        "${SDK_DIR}/staging_dir/host/bin/po2lmo"; do
+        if [ -x "$candidate" ]; then
+            PO2LMO_BIN="$candidate"
+            break
+        fi
+    done
+    if [ -z "$PO2LMO_BIN" ]; then
+        PO2LMO_BIN="$(find "${SDK_DIR}/staging_dir" -type f -name po2lmo -perm -111 2>/dev/null | head -n 1 || true)"
+    fi
+    if [ -z "$PO2LMO_BIN" ]; then
+        log "po2lmo not yet built; compiling luci-base host tool..."
+        make package/feeds/luci/luci-base/host/compile -j"$JOBS"
+        PO2LMO_BIN="$(find "${SDK_DIR}/staging_dir" -type f -name po2lmo -perm -111 2>/dev/null | head -n 1 || true)"
+    fi
+    [ -n "$PO2LMO_BIN" ] && [ -x "$PO2LMO_BIN" ] || die "po2lmo binary not found in SDK staging_dir"
+
+    mkdir -p "${OUT_DIR}/i18n"
+    for po_file in "${I18N_SRC_DIR}"/*.po; do
+        [ -f "$po_file" ] || continue
+        po_base="$(basename "$po_file" .po)"
+        lmo_out="${OUT_DIR}/i18n/${po_base}.lmo"
+        log "Compiling LuCI translation: ${po_base}.po -> ${po_base}.lmo"
+        "$PO2LMO_BIN" "$po_file" "$lmo_out"
+        [ -s "$lmo_out" ] || die "Compiled .lmo file is empty or missing: ${lmo_out}"
+    done
+fi
+
 log "Collecting compiled .apk packages into ${OUT_DIR}..."
 for feed in "${CUSTOM_FEEDS[@]}"; do
     if [ -d "bin/packages" ]; then
@@ -379,5 +421,9 @@ fi
 
 log "Collected APKs:"
 ls -la "$OUT_DIR"
+if [ -d "${OUT_DIR}/i18n" ]; then
+    log "Collected i18n LMO files:"
+    ls -la "${OUT_DIR}/i18n"
+fi
 log "Collected SDK keys:"
 ls -la "${OUT_DIR}/keys"

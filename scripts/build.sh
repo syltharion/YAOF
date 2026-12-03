@@ -167,6 +167,13 @@ if [ -d "${ROOT_DIR}/files" ]; then
     cp -af "${ROOT_DIR}/files/." "$OVERLAY_DIR/"
 fi
 
+if [ -d "${LOCAL_PKG_DIR}/i18n" ] && compgen -G "${LOCAL_PKG_DIR}/i18n/*.lmo" >/dev/null; then
+    log "Injecting compiled LuCI i18n .lmo files into firmware overlay..."
+    mkdir -p "${OVERLAY_DIR}/usr/lib/lua/luci/i18n"
+    cp -vf "${LOCAL_PKG_DIR}"/i18n/*.lmo "${OVERLAY_DIR}/usr/lib/lua/luci/i18n/"
+    chmod 0644 "${OVERLAY_DIR}/usr/lib/lua/luci/i18n/"*.lmo
+fi
+
 mkdir -p "${OVERLAY_DIR}/usr/bin"
 FUCK_URL="https://raw.githubusercontent.com/QiuSimons/OpenWrt-Add/master/core/tools/clean-overlay.sh"
 log "Fetching fuck utility: ${FUCK_URL}"
