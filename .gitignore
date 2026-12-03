@@ -1,5 +1,7 @@
 # Build outputs & artifacts
 /build_*/
+/sdk_*/
+/custom-packages/
 /artifact/
 *.img.gz
 *.sha256

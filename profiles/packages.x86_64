@@ -27,3 +27,9 @@ i915-firmware-dmc
 # System
 -kmod-tcp-bbr
 kmod-tcp-bbr3
+
+# Podman & Terminal (X86 Only)
+podman
+luci-app-podman
+luci-i18n-podman-zh-cn
+ttyd

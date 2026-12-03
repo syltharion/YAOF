@@ -24,6 +24,32 @@ die() {
     exit 1
 }
 
+normalize_apk_file() {
+    local apk_bin="$1"
+    local apk_file="$2"
+    local dir base meta tmp_adb
+    [ -x "$apk_bin" ] && [ -f "$apk_file" ] || return 0
+    dir="$(dirname "$apk_file")"
+    base="$(basename "$apk_file")"
+
+    meta="$("$apk_bin" adbdump --format json "$apk_file" 2>/dev/null \
+        | jq -r '(.info // .packages[0] // empty) | select(.name and .version) | "\(.name)-\(.version).apk"' 2>/dev/null | head -n 1 || true)"
+
+    if [ -z "$meta" ]; then
+        tmp_adb="$(mktemp)"
+        if "$apk_bin" mkndx --allow-untrusted --output "$tmp_adb" "$apk_file" >/dev/null 2>&1; then
+            meta="$("$apk_bin" adbdump --format json "$tmp_adb" 2>/dev/null \
+                | jq -r '(.packages[0] // empty) | select(.name and .version) | "\(.name)-\(.version).apk"' 2>/dev/null | head -n 1 || true)"
+        fi
+        rm -f "$tmp_adb"
+    fi
+
+    if [ -n "$meta" ] && [ "$meta" != "$base" ]; then
+        log "Renaming APK to canonical name: ${base} -> ${meta}"
+        mv -f "$apk_file" "${dir}/${meta}"
+    fi
+}
+
 resolve_version() {
     local req="${1:-}"
     local default_major="25.12"
@@ -103,6 +129,29 @@ if ! grep -qxF "$FEED_URL" "${IB_DIR}/repositories"; then
     sed -i "1i ${FEED_URL}" "${IB_DIR}/repositories"
 fi
 
+LOCAL_PKG_DIR="${LOCAL_PKG_DIR:-${ROOT_DIR}/custom-packages}"
+REQUIRED_CUSTOM_PKGS=""
+if [ -d "$LOCAL_PKG_DIR" ] && compgen -G "${LOCAL_PKG_DIR}/*.apk" >/dev/null; then
+    log "Injecting local custom APK packages from ${LOCAL_PKG_DIR}..."
+    mkdir -p "${IB_DIR}/packages"
+    cp -vf "${LOCAL_PKG_DIR}"/*.apk "${IB_DIR}/packages/"
+    for local_apk in "${IB_DIR}/packages/"*.apk; do
+        [ -f "$local_apk" ] && normalize_apk_file "${IB_DIR}/staging_dir/host/bin/apk" "$local_apk"
+    done
+    # Remove stale index files so ImageBuilder regenerates packages/packages.adb via apk mkndx
+    rm -f "${IB_DIR}/packages/packages.adb" "${IB_DIR}/packages/index.json"
+
+    if [ -d "${LOCAL_PKG_DIR}/keys" ]; then
+        for pub in "${LOCAL_PKG_DIR}"/keys/*.pem "${LOCAL_PKG_DIR}"/keys/*.pub; do
+            [ -f "$pub" ] && cp -vf "$pub" "${IB_DIR}/keys/"
+        done
+    fi
+
+    if [ -f "${LOCAL_PKG_DIR}/required-packages.txt" ]; then
+        REQUIRED_CUSTOM_PKGS="$(grep -v '^[[:space:]]*#' "${LOCAL_PKG_DIR}/required-packages.txt" | grep -v '^[[:space:]]*$' | tr '\n' ' ' || true)"
+    fi
+fi
+
 OVERLAY_DIR="${WORK_DIR}/overlay"
 rm -rf "$OVERLAY_DIR"
 mkdir -p "$OVERLAY_DIR"
@@ -145,7 +194,7 @@ build_firmware() {
         PROFILE="$PROFILE" \
         PACKAGES="$packages" \
         FILES="$OVERLAY_DIR" \
-        ROOTFS_PARTSIZE="1024" 2>&1 | tee "$BUILD_LOG"
+        ROOTFS_PARTSIZE="2048" 2>&1 | tee "$BUILD_LOG"
 }
 
 missing_packages_from_log() {
@@ -190,6 +239,14 @@ done
 
 if [ -n "$SKIPPED_PACKAGES" ]; then
     log "WARNING: Firmware built without unavailable package(s): ${SKIPPED_PACKAGES}"
+fi
+
+if [ -n "$REQUIRED_CUSTOM_PKGS" ] && [ -n "$SKIPPED_PACKAGES" ]; then
+    for req_pkg in $REQUIRED_CUSTOM_PKGS; do
+        if printf '%s\n' $SKIPPED_PACKAGES | grep -qxF -- "$req_pkg"; then
+            die "Required custom package was skipped during image build: ${req_pkg}. See ${BUILD_LOG}"
+        fi
+    done
 fi
 
 IB_BIN_DIR="${IB_DIR}/bin/targets/${TARGET}/${SUBTARGET}"
