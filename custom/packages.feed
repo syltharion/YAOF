@@ -1,0 +1,33 @@
+# Required packages provided by https://syltharion.github.io/openwrt-feed/
+# Build fails loudly if any package listed here cannot be installed.
+
+# Lucky (prebuilt APK)
+lucky
+luci-app-lucky
+luci-i18n-lucky-zh-cn
+
+# OpenAppFilter (compiled in openwrt-feed)
+kmod-oaf
+appfilter
+luci-app-oaf
+luci-i18n-oaf-zh-cn
+
+# AdGuardHome (prebuilt binary APK + luci-app-adguardhome-tk)
+adguardhome-bin
+luci-app-adguardhome-tk
+luci-i18n-adguardhome-tk-zh-cn
+
+# mwan3 (prebuilt APK + full zh-cn translation APK)
+mwan3
+luci-app-mwan3
+luci-i18n-mwan3-custom-zh-cn
+
+# Vlmcsd KMS Server (compiled in openwrt-feed)
+vlmcsd
+luci-app-vlmcsd
+luci-i18n-vlmcsd-zh-cn
+
+# MosDNS (prebuilt APK)
+mosdns
+luci-app-mosdns
+luci-i18n-mosdns-zh-cn

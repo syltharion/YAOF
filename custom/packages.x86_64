@@ -1,0 +1,9 @@
+# Personal package overrides applied on top of upstream profiles/packages.x86_64.
+
+# Docker & Terminal (X86 Only)
+docker
+dockerd
+docker-compose
+luci-app-dockerman
+luci-i18n-dockerman-zh-cn
+ttyd

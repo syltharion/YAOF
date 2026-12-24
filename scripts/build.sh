@@ -145,6 +145,9 @@ load_packages() {
 }
 
 PACKAGES="$(load_packages "${ROOT_DIR}/profiles/packages.common") $(load_packages "${ROOT_DIR}/profiles/${PACKAGES_PROFILE}")"
+# [custom] 加载自定义扩展钩子并应用个人源、包清单增删及 overlay
+[ -f "${ROOT_DIR}/custom/hooks.sh" ] && source "${ROOT_DIR}/custom/hooks.sh"
+type custom_prepare_build >/dev/null 2>&1 && custom_prepare_build
 BUILD_LOG="${WORK_DIR}/build.log"
 SKIPPED_PACKAGES=""
 MAX_SKIP_ROUNDS=5
@@ -155,7 +158,7 @@ build_firmware() {
         PROFILE="$PROFILE" \
         PACKAGES="$packages" \
         FILES="$OVERLAY_DIR" \
-        ROOTFS_PARTSIZE="1024" 2>&1 | tee "$BUILD_LOG"
+        ROOTFS_PARTSIZE="${ROOTFS_PARTSIZE:-1024}" 2>&1 | tee "$BUILD_LOG" # [custom] 允许通过 custom/hooks.sh 覆盖分区大小
 }
 
 missing_packages_from_log() {
@@ -201,6 +204,9 @@ done
 if [ -n "$SKIPPED_PACKAGES" ]; then
     log "WARNING: Firmware built without unavailable package(s): ${SKIPPED_PACKAGES}"
 fi
+
+# [custom] 校验必填的自定义源插件未被静默跳过
+type custom_post_check >/dev/null 2>&1 && custom_post_check
 
 IB_BIN_DIR="${IB_DIR}/bin/targets/${TARGET}/${SUBTARGET}"
 [ -d "$IB_BIN_DIR" ] || die "Output directory not found: $IB_BIN_DIR"

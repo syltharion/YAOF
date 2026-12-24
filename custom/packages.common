@@ -1,0 +1,29 @@
+# Personal package overrides applied on top of upstream profiles/packages.common.
+# Prefix with '-' to remove an upstream package without editing profiles/packages.common.
+
+# --- Remove unwanted upstream packages ---
+-luci-app-natmapt
+-luci-i18n-natmapt-zh-cn
+-luci-app-zerotier
+-luci-i18n-zerotier-zh-cn
+-luci-app-ddns
+-luci-i18n-ddns-zh-cn
+-ddns-scripts-cloudflare
+-luci-app-3cat
+-luci-i18n-3cat-zh-cn
+-luci-app-airconnect
+-luci-i18n-airconnect-zh-cn
+
+# --- Add packages from official OpenWrt / OpenWrt-Add feeds ---
+luci-app-vantage-tailscale
+luci-i18n-vantage-tailscale-zh-cn
+luci-theme-argon
+luci-app-argon-config
+luci-i18n-argon-config-zh-cn
+ca-bundle
+luci-app-watchcat
+luci-i18n-watchcat-zh-cn
+luci-app-tailscale-community
+luci-i18n-tailscale-community-zh-cn
+luci-app-samba4
+luci-i18n-samba4-zh-cn
