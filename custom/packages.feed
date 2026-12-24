@@ -31,3 +31,7 @@ luci-i18n-vlmcsd-zh-cn
 mosdns
 luci-app-mosdns
 luci-i18n-mosdns-zh-cn
+
+# CloudflareSpeedTest (prebuilt APK)
+luci-app-cloudflarespeedtest
+luci-i18n-cloudflarespeedtest-zh-cn

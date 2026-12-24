@@ -13,6 +13,8 @@
 -luci-i18n-3cat-zh-cn
 -luci-app-airconnect
 -luci-i18n-airconnect-zh-cn
+-luci-app-homeproxy
+-luci-i18n-homeproxy-zh-cn
 
 # --- Add packages from official OpenWrt / OpenWrt-Add feeds ---
 luci-app-vantage-tailscale
