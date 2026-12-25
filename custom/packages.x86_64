@@ -7,3 +7,8 @@ docker-compose
 luci-app-dockerman
 luci-i18n-dockerman-zh-cn
 ttyd
+
+# mwan3 (X86 Only; prebuilt APK + full zh-cn translation APK)
+mwan3
+luci-app-mwan3
+luci-i18n-mwan3-custom-zh-cn

@@ -17,11 +17,6 @@ adguardhome-bin
 luci-app-adguardhome-tk
 luci-i18n-adguardhome-tk-zh-cn
 
-# mwan3 (prebuilt APK + full zh-cn translation APK)
-mwan3
-luci-app-mwan3
-luci-i18n-mwan3-custom-zh-cn
-
 # Vlmcsd KMS Server (compiled in openwrt-feed)
 # vlmcsd
 # luci-app-vlmcsd
