@@ -1,0 +1,27 @@
+# NanoPi R5C (friendlyarm_nanopi-r5c, rockchip/armv8, RK3568B2) 专属包增删清单
+# 在 profiles/packages.common、profiles/packages.rockchip、custom/packages.common、
+# custom/packages.rockchip（若存在）、custom/packages.feed 之后加载。
+#
+# OpenWrt 25.12 官方 friendlyarm_nanopi-r5c Profile 默认已自带：
+#   kmod-button-hotplug、kmod-input-adc-keys、kmod-r8169（双 2.5G 网卡）、
+#   kmod-rtw88-8822ce、rtl8822ce-firmware、wpad-basic-mbedtls（M.2 Wi-Fi 模块）
+#
+# 常用自定义示例（按需取消注释）：
+# - 若使用无 Wi-Fi 版本 R5C，可剔除默认无线包：
+#   -wpad-basic-mbedtls
+#   -kmod-rtw88-8822ce
+#   -rtl8822ce-firmware
+# - 若需在 R5C 上额外启用网页终端或 Docker：
+#   ttyd
+#   docker
+#   dockerd
+#   docker-compose
+#   luci-app-dockerman
+#   luci-i18n-dockerman-zh-cn
+# - 若需针对 R5C 单独追加自定义源“必填校验”包，可新建 custom/packages.feed.nanopi-r5c
+# - 若需针对 R5C 单独覆盖配置文件（如 etc/uci-defaults/），可新建目录 custom/files.nanopi-r5c/
+
+# 多核网卡中断均衡（适配 RK3568 四核 + 双 2.5G 网卡）
+irqbalance
+luci-app-irqbalance
+luci-i18n-irqbalance-zh-cn

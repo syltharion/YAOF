@@ -37,6 +37,14 @@ _custom_apply_package_file() {
                 fi
             done
             PACKAGES="$kept"
+
+            local req_kept="" req_pkg
+            for req_pkg in $REQUIRED_CUSTOM_PKGS; do
+                [ "$req_pkg" = "$target" ] && continue
+                req_kept="${req_kept}${req_kept:+ }${req_pkg}"
+            done
+            REQUIRED_CUSTOM_PKGS="$req_kept"
+
             if [ "$found" -eq 0 ] && ! printf '%s\n' $PACKAGES | grep -qxF -- "$entry"; then
                 PACKAGES="${PACKAGES}${PACKAGES:+ }${entry}"
             fi
@@ -78,6 +86,18 @@ custom_prepare_build() {
     _custom_apply_package_file "${CUSTOM_DIR}/packages.common" 0
     _custom_apply_package_file "${CUSTOM_DIR}/${PACKAGES_PROFILE}" 0
     _custom_apply_package_file "${CUSTOM_DIR}/packages.feed" 1
+
+    local device_label
+    device_label="$(printf '%s' "${PROFILE:-}" | sed 's/^friendlyarm_nanopi-/nanopi-/; s/^generic$/x86-64/')"
+    if [ -n "$device_label" ] && [ "$device_label" != "${PACKAGES_PROFILE#packages.}" ]; then
+        _custom_apply_package_file "${CUSTOM_DIR}/packages.${device_label}" 0
+        _custom_apply_package_file "${CUSTOM_DIR}/packages.feed.${device_label}" 1
+
+        if [ -d "${CUSTOM_DIR}/files.${device_label}" ]; then
+            log "Applying custom device overlay: custom/files.${device_label}"
+            cp -af "${CUSTOM_DIR}/files.${device_label}/." "$OVERLAY_DIR/"
+        fi
+    fi
 
     if printf '%s\n' $PACKAGES | grep -qxF "dockerd" && [ -d "${CUSTOM_DIR}/dockerd-nftables" ]; then
         log "Applying native nftables dockerd init/config overlay..."
