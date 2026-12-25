@@ -2,15 +2,15 @@
 # Build fails loudly if any package listed here cannot be installed.
 
 # Lucky (prebuilt APK)
-lucky
-luci-app-lucky
-luci-i18n-lucky-zh-cn
+# lucky
+# luci-app-lucky
+# luci-i18n-lucky-zh-cn
 
 # OpenAppFilter (compiled in openwrt-feed)
-kmod-oaf
-appfilter
-luci-app-oaf
-luci-i18n-oaf-zh-cn
+# kmod-oaf
+# appfilter
+# luci-app-oaf
+# luci-i18n-oaf-zh-cn
 
 # AdGuardHome (prebuilt binary APK + luci-app-adguardhome-tk)
 adguardhome-bin
@@ -23,9 +23,9 @@ luci-app-mwan3
 luci-i18n-mwan3-custom-zh-cn
 
 # Vlmcsd KMS Server (compiled in openwrt-feed)
-vlmcsd
-luci-app-vlmcsd
-luci-i18n-vlmcsd-zh-cn
+# vlmcsd
+# luci-app-vlmcsd
+# luci-i18n-vlmcsd-zh-cn
 
 # MosDNS (prebuilt APK)
 mosdns
