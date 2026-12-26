@@ -6,6 +6,8 @@
 CUSTOM_DIR="${ROOT_DIR}/custom"
 CUSTOM_FEED_BASE_URL="${CUSTOM_FEED_BASE_URL:-https://syltharion.github.io/openwrt-feed}"
 CUSTOM_FEED_KEY_NAME="openwrt-feed.pem"
+TRAFFICCTL_FEED_BASE_URL="${TRAFFICCTL_FEED_BASE_URL:-https://yusdyr.github.io/luci-app-trafficctl}"
+TRAFFICCTL_FEED_KEY_NAME="trafficctl.pem"
 ROOTFS_PARTSIZE="${ROOTFS_PARTSIZE:-2048}"
 REQUIRED_CUSTOM_PKGS=""
 
@@ -68,21 +70,6 @@ _custom_apply_package_file() {
 }
 
 custom_prepare_build() {
-    if [ -n "$CUSTOM_FEED_BASE_URL" ]; then
-        local key_url="${CUSTOM_FEED_BASE_URL}/keys/${CUSTOM_FEED_KEY_NAME}"
-        local feed_url="${CUSTOM_FEED_BASE_URL}/${ARCH}/packages.adb"
-
-        log "Fetching custom feed signing key: ${key_url}"
-        curl -fsSL --retry 3 --retry-delay 2 "$key_url" -o "${IB_DIR}/keys/${CUSTOM_FEED_KEY_NAME}" \
-            || die "Failed to download custom feed signing key: ${key_url}"
-        cp -af "${IB_DIR}/keys/${CUSTOM_FEED_KEY_NAME}" "${OVERLAY_DIR}/etc/apk/keys/${CUSTOM_FEED_KEY_NAME}"
-
-        if ! grep -qxF "$feed_url" "${IB_DIR}/repositories"; then
-            sed -i "1i ${feed_url}" "${IB_DIR}/repositories"
-        fi
-        printf '%s\n' "$feed_url" > "${OVERLAY_DIR}/etc/apk/repositories.d/00-openwrt-feed.list"
-    fi
-
     _custom_apply_package_file "${CUSTOM_DIR}/packages.common" 0
     _custom_apply_package_file "${CUSTOM_DIR}/${PACKAGES_PROFILE}" 0
     _custom_apply_package_file "${CUSTOM_DIR}/packages.feed" 1
@@ -97,6 +84,36 @@ custom_prepare_build() {
             log "Applying custom device overlay: custom/files.${device_label}"
             cp -af "${CUSTOM_DIR}/files.${device_label}/." "$OVERLAY_DIR/"
         fi
+    fi
+
+    if [ -n "$TRAFFICCTL_FEED_BASE_URL" ] && printf '%s\n' $PACKAGES | grep -qE '^(luci-app-trafficctl|luci-i18n-trafficctl-|trafficctl)'; then
+        local tc_key_url="${TRAFFICCTL_FEED_BASE_URL}/keys/${TRAFFICCTL_FEED_KEY_NAME}"
+        local tc_feed_url="${TRAFFICCTL_FEED_BASE_URL}/apk/packages.adb"
+
+        log "Fetching trafficctl feed signing key: ${tc_key_url}"
+        curl -fsSL --retry 3 --retry-delay 2 "$tc_key_url" -o "${IB_DIR}/keys/${TRAFFICCTL_FEED_KEY_NAME}" \
+            || die "Failed to download trafficctl feed signing key: ${tc_key_url}"
+        cp -af "${IB_DIR}/keys/${TRAFFICCTL_FEED_KEY_NAME}" "${OVERLAY_DIR}/etc/apk/keys/${TRAFFICCTL_FEED_KEY_NAME}"
+
+        if ! grep -qxF "$tc_feed_url" "${IB_DIR}/repositories"; then
+            sed -i "1i ${tc_feed_url}" "${IB_DIR}/repositories"
+        fi
+        printf '%s\n' "$tc_feed_url" > "${OVERLAY_DIR}/etc/apk/repositories.d/01-trafficctl.list"
+    fi
+
+    if [ -n "$CUSTOM_FEED_BASE_URL" ]; then
+        local key_url="${CUSTOM_FEED_BASE_URL}/keys/${CUSTOM_FEED_KEY_NAME}"
+        local feed_url="${CUSTOM_FEED_BASE_URL}/${ARCH}/packages.adb"
+
+        log "Fetching custom feed signing key: ${key_url}"
+        curl -fsSL --retry 3 --retry-delay 2 "$key_url" -o "${IB_DIR}/keys/${CUSTOM_FEED_KEY_NAME}" \
+            || die "Failed to download custom feed signing key: ${key_url}"
+        cp -af "${IB_DIR}/keys/${CUSTOM_FEED_KEY_NAME}" "${OVERLAY_DIR}/etc/apk/keys/${CUSTOM_FEED_KEY_NAME}"
+
+        if ! grep -qxF "$feed_url" "${IB_DIR}/repositories"; then
+            sed -i "1i ${feed_url}" "${IB_DIR}/repositories"
+        fi
+        printf '%s\n' "$feed_url" > "${OVERLAY_DIR}/etc/apk/repositories.d/00-openwrt-feed.list"
     fi
 
     if printf '%s\n' $PACKAGES | grep -qxF "dockerd" && [ -d "${CUSTOM_DIR}/dockerd-nftables" ]; then

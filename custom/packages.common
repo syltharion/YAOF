@@ -17,6 +17,8 @@
 -luci-i18n-homeproxy-zh-cn
 -luci-app-bandix
 -luci-i18n-bandix-zh-cn
+-luci-app-appdpi
+-luci-i18n-appdpi-zh-cn
 
 # --- Optional conflict / redundancy exclusions (按需取消注释) ---
 # 上游同时包含 daeuniverse (eBPF) 与 nikki (mihomo TProxy/TUN) 两套透明代理，运行时不可同时启用；
@@ -26,12 +28,10 @@
 # -luci-app-nikki
 # -luci-i18n-nikki-zh-cn
 #
-# 上游默认包含多个挂钩 TC/eBPF 或专用场景插件，如不需要可按需剔除，减少数据面叠加风险：
-# -luci-app-appdpi
-# -luci-i18n-appdpi-zh-cn
+# 上游默认包含部分专用场景插件，如不需要可按需剔除：
 # 控制tplin
-# -luci-app-vc100
-# -luci-i18n-vc100-zh-cn
+-luci-app-vc100
+-luci-i18n-vc100-zh-cn
 # -luci-app-ap-modem
 # -luci-i18n-ap-modem-zh-cn
 
@@ -52,6 +52,11 @@ luci-theme-argon
 ca-bundle
 luci-app-watchcat
 luci-i18n-watchcat-zh-cn
+
+# 历史流量统计：基于 Netlink 的轻量级按主机/协议流量统计（自动拉取 nlbwmon 与 luci-lib-chartjs），
+# 与 custom/packages.feed 中的 luci-app-trafficctl（实时监控/限速/断网控制）互补。
+luci-app-nlbwmon
+luci-i18n-nlbwmon-zh-cn
 
 # Samba4 体积与内存占用较大，已移至 custom/packages.x86_64 与 custom/packages.nanopi-r5c，
 # 避免编入 R2S/R2C 等 1GB 内存设备；若所有平台都需要共享，可取消下方注释：

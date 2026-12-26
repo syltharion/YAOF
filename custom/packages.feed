@@ -1,4 +1,5 @@
-# Required packages provided by https://syltharion.github.io/openwrt-feed/
+# Required packages provided by external custom APK feeds configured in custom/hooks.sh
+# (e.g. https://syltharion.github.io/openwrt-feed/ and https://yusdyr.github.io/luci-app-trafficctl/).
 # Build fails loudly if any package listed here cannot be installed.
 
 # Lucky (prebuilt APK)
@@ -35,3 +36,10 @@ luci-i18n-mosdns-zh-cn
 # CloudflareSpeedTest (prebuilt APK)
 luci-app-cloudflarespeedtest
 luci-i18n-cloudflarespeedtest-zh-cn
+
+# TrafficCtl (prebuilt noarch APK from https://yusdyr.github.io/luci-app-trafficctl/)
+# 由 custom/hooks.sh 自动配置上游签名源，提供单设备实时流量监控、nftables 限速、tc/HTB 整形、一键断网与 Wi-Fi MAC 过滤。
+# 注意：开启硬件流卸载（Hardware Flow Offloading）时部分转发流量会绕过内核统计/限速；
+# 如同时启用 luci-app-sqm（WAN 侧抗缓冲膨胀），请避免与 trafficctl-shaper 重复做整形。
+luci-app-trafficctl
+luci-i18n-trafficctl-zh-cn
