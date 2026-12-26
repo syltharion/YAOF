@@ -17,6 +17,9 @@
 -luci-i18n-homeproxy-zh-cn
 -luci-app-appdpi
 -luci-i18n-appdpi-zh-cn
+# TP-Link 设备控制
+-luci-app-vc100
+-luci-i18n-vc100-zh-cn
 
 # --- Optional conflict / redundancy exclusions (按需取消注释) ---
 # 上游同时包含 daeuniverse (eBPF) 与 nikki (mihomo TProxy/TUN) 两套透明代理，运行时不可同时启用；
@@ -27,9 +30,6 @@
 # -luci-i18n-nikki-zh-cn
 #
 # 上游默认包含部分专用场景插件，如不需要可按需剔除：
-# 控制tplin
--luci-app-vc100
--luci-i18n-vc100-zh-cn
 # -luci-app-ap-modem
 # -luci-i18n-ap-modem-zh-cn
 
@@ -41,11 +41,9 @@ luci-i18n-vantage-tailscale-zh-cn
 luci-app-tailscale-community
 luci-i18n-tailscale-community-zh-cn
 
-# 主题：OpenWrt 25.12 的 luci-theme-argon v3+ 已内置配置面板，不再需要独立 luci-app-argon-config；
-# 移除旧配置包以避免拉入 luci-compat/Lua 依赖（与 YAOF 纯 JS LuCI 冲突）或在构建时被静默跳过。
+# 主题：默认使用上游 luci-theme-vantage；如需额外安装 Argon，可取消下方注释。
+# OpenWrt 25.12 的 luci-theme-argon v3+ 已内置配置面板，不再需要独立的 luci-app-argon-config。
 # luci-theme-argon
-# luci-app-argon-config
-# luci-i18n-argon-config-zh-cn
 
 ca-bundle
 luci-app-watchcat

@@ -1,8 +1,8 @@
 # Personal package overrides applied on top of upstream profiles/packages.x86_64.
 
-# --- Resolve conflicts with X86-specific packages ---
-# X86 已在 custom/packages.feed.x86-64 中启用 mwan3（策略路由 + fwmark 多线负载），
-# 剔除上游默认带入的 luci-app-ecmp-optimizer（内核 ECMP 多路径优化），避免两套多 WAN 路由机制互相冲突。
+# --- Optional conflict exclusions (X86) ---
+# X86 同时保留上游 luci-app-ecmp-optimizer 与自定义源 mwan3，供刷机后按需二选一启用；
+# 注意：两套多 WAN 路由机制不可在运行时同时开启；若确定长期只用 mwan3，可取消下方注释剔除：
 # -luci-app-ecmp-optimizer
 
 # Docker & Terminal (X86 Only)

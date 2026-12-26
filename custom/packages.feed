@@ -2,6 +2,9 @@
 # Build fails loudly if any package listed here cannot be installed.
 
 # OpenAppFilter (compiled in openwrt-feed)
+# 注意（内核依赖与数据面兼容）：
+# 1. kmod-oaf 强绑定 OpenWrt 内核版本（vermagic），OpenWrt 25.12 升级小版本更新内核时需先在 openwrt-feed 重编。
+# 2. 依赖内核 Netfilter 转发路径，勿开启硬件/软件流卸载（Flow Offloading），走 dae eBPF 旁路的流量可能无法识别。
 kmod-oaf
 appfilter
 luci-app-oaf

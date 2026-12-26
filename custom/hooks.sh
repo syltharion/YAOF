@@ -6,7 +6,18 @@
 CUSTOM_DIR="${ROOT_DIR}/custom"
 CUSTOM_FEED_BASE_URL="${CUSTOM_FEED_BASE_URL:-https://syltharion.github.io/openwrt-feed}"
 CUSTOM_FEED_KEY_NAME="openwrt-feed.pem"
-ROOTFS_PARTSIZE="${ROOTFS_PARTSIZE:-2048}"
+# 按平台分配默认 rootfs 大小（支持通过环境变量 ROOTFS_PARTSIZE 覆盖）：
+# X86（含 Docker/Samba4）与 R5C（eMMC + Samba4）默认 2048MB，其余 ARM 设备默认 1024MB 以加快刷写/升级。
+if [ -z "${ROOTFS_PARTSIZE:-}" ]; then
+    case "${TARGET:-}:${PROFILE:-}" in
+        x86:*|*:friendlyarm_nanopi-r5c)
+            ROOTFS_PARTSIZE="2048"
+            ;;
+        *)
+            ROOTFS_PARTSIZE="1024"
+            ;;
+    esac
+fi
 REQUIRED_CUSTOM_PKGS=""
 
 _custom_read_packages() {
