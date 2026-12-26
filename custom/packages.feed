@@ -1,16 +1,11 @@
 # Required packages provided by https://syltharion.github.io/openwrt-feed/
 # Build fails loudly if any package listed here cannot be installed.
 
-# Lucky (prebuilt APK)
-# lucky
-# luci-app-lucky
-# luci-i18n-lucky-zh-cn
-
 # OpenAppFilter (compiled in openwrt-feed)
-# kmod-oaf
-# appfilter
-# luci-app-oaf
-# luci-i18n-oaf-zh-cn
+kmod-oaf
+appfilter
+luci-app-oaf
+luci-i18n-oaf-zh-cn
 
 # AdGuardHome (prebuilt binary APK + luci-app-adguardhome-tk)
 # 注意（DNS 冲突防护）：固件同时包含 dnsmasq-full、AdGuardHome、MosDNS 以及 nikki/dae 内置 DNS。
