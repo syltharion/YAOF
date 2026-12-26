@@ -7,6 +7,7 @@
 
 config globals 'globals'
 #	option alt_config_file '/etc/docker/daemon.json'
+	# 注意：默认 ROOTFS_PARTSIZE 为 2048MB，若拉取多个镜像建议将独立分区挂载到 /opt/docker/ 或用 partexp 扩容
 	option data_root '/opt/docker/'
 #	option log_driver 'local'
 	option log_level 'warn'

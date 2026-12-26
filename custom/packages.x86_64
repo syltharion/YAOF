@@ -1,5 +1,10 @@
 # Personal package overrides applied on top of upstream profiles/packages.x86_64.
 
+# --- Resolve conflicts with X86-specific packages ---
+# X86 已在 custom/packages.feed.x86-64 中启用 mwan3（策略路由 + fwmark 多线负载），
+# 剔除上游默认带入的 luci-app-ecmp-optimizer（内核 ECMP 多路径优化），避免两套多 WAN 路由机制互相冲突。
+# -luci-app-ecmp-optimizer
+
 # Docker & Terminal (X86 Only)
 docker
 dockerd
@@ -8,7 +13,9 @@ luci-app-dockerman
 luci-i18n-dockerman-zh-cn
 ttyd
 
-# mwan3 (X86 Only; prebuilt APK + full zh-cn translation APK)
-mwan3
-luci-app-mwan3
-luci-i18n-mwan3-custom-zh-cn
+# File Sharing (从 custom/packages.common 移至 X86/R5C，避免占用 R2S/R2C 等小内存设备资源)
+luci-app-samba4
+luci-i18n-samba4-zh-cn
+
+# 注：mwan3 / luci-app-mwan3 / luci-i18n-mwan3-custom-zh-cn 已移至 custom/packages.feed.x86-64，
+# 以便纳入 custom_post_check 必填校验，防止自定义源包缺失时被静默跳过。

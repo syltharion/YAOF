@@ -13,6 +13,9 @@
 # luci-i18n-oaf-zh-cn
 
 # AdGuardHome (prebuilt binary APK + luci-app-adguardhome-tk)
+# 注意（DNS 冲突防护）：固件同时包含 dnsmasq-full、AdGuardHome、MosDNS 以及 nikki/dae 内置 DNS。
+# 运行时请仅由一个组件监听 53 端口或开启 nftables 53 重定向，其余仅作为上游转发并关闭自动接管 dnsmasq，
+# 否则重启/重载防火墙会出现 53 端口冲突或 DNS 环路。
 adguardhome-bin
 luci-app-adguardhome-tk
 luci-i18n-adguardhome-tk-zh-cn
@@ -23,6 +26,8 @@ luci-i18n-adguardhome-tk-zh-cn
 # luci-i18n-vlmcsd-zh-cn
 
 # MosDNS (prebuilt APK)
+# 注意：OpenWrt 25.12 的 apk 按版本号高者优先选包，若 OpenWrt-Add 源也提供 mosdns，
+# 请留意个人源版本号不要低于上游，避免被上游包覆盖。
 mosdns
 luci-app-mosdns
 luci-i18n-mosdns-zh-cn

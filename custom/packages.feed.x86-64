@@ -1,0 +1,10 @@
+# X86 专属自定义源必填包（由 custom/hooks.sh 自动按 device_label=x86-64 加载并纳入 custom_post_check 校验）
+# 从 custom/packages.x86_64 移入此处，确保自定义源中的 mwan3 及完整中文包若缺失/无法安装时构建显式报错，而非静默跳过。
+# 注意：
+# 1. 与上游 luci-app-ecmp-optimizer 冲突，已在 custom/packages.x86_64 中剔除 -luci-app-ecmp-optimizer。
+# 2. 运行时如同时开启 nikki / dae / tailscale，需确保 fwmark 掩码与策略路由表不重叠，并优先使用原生 nftables 版 mwan3。
+
+# mwan3 (X86 Only; prebuilt APK + full zh-cn translation APK)
+mwan3
+luci-app-mwan3
+luci-i18n-mwan3-custom-zh-cn

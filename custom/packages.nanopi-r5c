@@ -22,6 +22,12 @@
 # - 若需针对 R5C 单独覆盖配置文件（如 etc/uci-defaults/），可新建目录 custom/files.nanopi-r5c/
 
 # 多核网卡中断均衡（适配 RK3568 四核 + 双 2.5G 网卡）
+# 注意：若同时开启了 Packet Steering 或上游脚本做了静态 IRQ 绑核，irqbalance 动态迁移中断
+# 在 ARM 双 2.5G 平台上可能增大抖动，建议刷机后按实际吞吐/延迟对比决定是否启用服务。
 irqbalance
 luci-app-irqbalance
 luci-i18n-irqbalance-zh-cn
+
+# File Sharing（从 custom/packages.common 移至 X86/R5C，R5C 内存与存储更充裕，避免影响 R2S/R2C）
+luci-app-samba4
+luci-i18n-samba4-zh-cn

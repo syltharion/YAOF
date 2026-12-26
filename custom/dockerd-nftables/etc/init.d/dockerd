@@ -63,6 +63,7 @@ uciadd() {
 	local iface="${1}"
 	local device="${2}"
 	local zone="${3}"
+	local changed=0
 
 	[ -z "${iface}" ] && {
 		iface="docker"
@@ -80,10 +81,11 @@ uciadd() {
 		logger -t "dockerd-init" -p notice "Adding interface '${iface}' to network config"
 		uci_quiet add network interface
 		uci_quiet rename network.@interface[-1]="${iface}"
-		uci_quiet set network.@interface[-1].device="${device}"
-		uci_quiet set network.@interface[-1].proto="none"
-		uci_quiet set network.@interface[-1].auto="0"
+		uci_quiet set network.${iface}.device="${device}"
+		uci_quiet set network.${iface}.proto="none"
+		uci_quiet set network.${iface}.auto="0"
 		uci_quiet commit network
+		changed=1
 	fi
 
 	# Add docker bridge device
@@ -93,6 +95,7 @@ uciadd() {
 		uci_quiet set network.@device[-1].type="bridge"
 		uci_quiet set network.@device[-1].name="${device}"
 		uci_quiet commit network
+		changed=1
 	else
 		logger -t "dockerd-init" -p notice "Bridge device '${device}' already defined in network config"
 	fi
@@ -102,32 +105,80 @@ uciadd() {
 		logger -t "dockerd-init" -p notice "Adding firewall zone '${zone}' to firewall config"
 		uci_quiet add firewall zone
 		uci_quiet rename firewall.@zone[-1]="${zone}"
-		uci_quiet set firewall.@zone[-1].input="ACCEPT"
-		uci_quiet set firewall.@zone[-1].output="ACCEPT"
-		uci_quiet set firewall.@zone[-1].forward="ACCEPT"
-		uci_quiet set firewall.@zone[-1].name="${zone}"
-		uci_quiet set firewall.dockerd=forwarding
-		uci_quiet set firewall.@forwarding[-1].src="${zone}"
-		uci_quiet set firewall.@forwarding[-1].dest='wan'
+		uci_quiet set firewall.${zone}.input="ACCEPT"
+		uci_quiet set firewall.${zone}.output="ACCEPT"
+		uci_quiet set firewall.${zone}.forward="ACCEPT"
+		uci_quiet set firewall.${zone}.name="${zone}"
 		uci_quiet commit firewall
+		changed=1
 	fi
 
-	# Add interface to firewall zone
+	# 仅在接口尚未加入目标 zone 时才写入，避免每次开机重复 commit 触发 fw4 冗余重载
+	local fw_changed=0
 	if uci_quiet get firewall.${zone}; then
-		uci_quiet del_list firewall.${zone}.network="${iface}"
-		uci_quiet add_list firewall.${zone}.network="${iface}"
-		uci_quiet commit firewall
+		local zone_nets
+		zone_nets="$(uci -q get firewall.${zone}.network)"
+		case " ${zone_nets} " in
+			*" ${iface} "*) ;;
+			*)
+				uci_quiet add_list firewall.${zone}.network="${iface}"
+				fw_changed=1
+				;;
+		esac
 	fi
 
-	# Add docker interface to LAN zone
-	lan_zone=$(find_lan_zone)
+	# 修复：
+	# 1. 原脚本创建命名节 firewall.dockerd 后误改了匿名节 @forwarding[-1]，可能覆盖已有转发规则；
+	#    现改为直接操作命名节（兼容已有 firewall.dockerd，新配置使用 firewall.${zone}_wan）。
+	# 2. 原脚本将 docker 接口同时加入 docker 和 lan 两个 zone，在 fw4 中同一接口跨 zone 会产生规则冲突；
+	#    现改为仅保留在 docker zone，通过 lan <-> docker 显式 forwarding 规则实现互通，并自动清理历史残留。
+	if ! uci_quiet get firewall.${zone}_wan; then
+		if ! uci_quiet get firewall.dockerd; then
+			uci_quiet set firewall.${zone}_wan=forwarding
+			uci_quiet set firewall.${zone}_wan.src="${zone}"
+			uci_quiet set firewall.${zone}_wan.dest='wan'
+			fw_changed=1
+		else
+			if [ "$(uci -q get firewall.dockerd.src)" != "${zone}" ] || [ "$(uci -q get firewall.dockerd.dest)" != "wan" ]; then
+				uci_quiet set firewall.dockerd.src="${zone}"
+				uci_quiet set firewall.dockerd.dest='wan'
+				fw_changed=1
+			fi
+		fi
+	fi
+
+	local lan_zone
+	lan_zone="$(find_lan_zone)"
 	if [ -n "$lan_zone" ]; then
-		uci del_list firewall.${lan_zone}.network="${iface}"
-		uci add_list firewall.${lan_zone}.network="${iface}"
-		uci commit firewall
+		local lan_nets
+		lan_nets="$(uci -q get firewall.${lan_zone}.network)"
+		case " ${lan_nets} " in
+			*" ${iface} "*)
+				uci_quiet del_list firewall.${lan_zone}.network="${iface}"
+				fw_changed=1
+				;;
+		esac
+
+		if ! uci_quiet get firewall.lan_to_${zone}; then
+			uci_quiet set firewall.lan_to_${zone}=forwarding
+			uci_quiet set firewall.lan_to_${zone}.src='lan'
+			uci_quiet set firewall.lan_to_${zone}.dest="${zone}"
+			fw_changed=1
+		fi
+		if ! uci_quiet get firewall.${zone}_to_lan; then
+			uci_quiet set firewall.${zone}_to_lan=forwarding
+			uci_quiet set firewall.${zone}_to_lan.src="${zone}"
+			uci_quiet set firewall.${zone}_to_lan.dest='lan'
+			fw_changed=1
+		fi
 	fi
 
-	reload_config
+	if [ "$fw_changed" -eq 1 ]; then
+		uci_quiet commit firewall
+		changed=1
+	fi
+
+	[ "$changed" -eq 1 ] && reload_config
 }
 
 ucidel() {
@@ -146,8 +197,10 @@ ucidel() {
 		exit 0
 	}
 
-	# Remove network device
-	if uci_quiet delete network.$(find_network_device "${device}"); then
+	# Remove network device (先判空，避免设备不存在时执行无效 uci delete network.)
+	local dev_section
+	dev_section="$(find_network_device "${device}")"
+	if [ -n "${dev_section}" ] && uci_quiet delete "network.${dev_section}"; then
 		logger -t "dockerd-init" -p notice "Deleting bridge device '${device}' from network config"
 		uci_quiet commit network
 	fi
@@ -159,18 +212,38 @@ ucidel() {
 		uci_quiet commit network
 	fi
 
-	# Remove interface from firewall zone
+	# Remove interface from firewall zone and clean up related forwarding rules
+	local fw_changed=0
 	if uci_quiet get firewall.${zone}; then
 		logger -t "dockerd-init" -p notice "Deleting network interface '${iface}' in zone '${zone}' from firewall config"
 		uci_quiet del_list firewall.${zone}.network="${iface}"
-		uci_quiet commit firewall
-		# Remove Firewall zone if network is empty
+		fw_changed=1
+		# Remove Firewall zone and related forwardings if network is empty
 		if ! uci_quiet get firewall.${zone}.network; then
 			logger -t "dockerd-init" -p notice "Deleting firewall zone '${zone}' from firewall config"
 			uci_quiet delete firewall.${zone}
+			uci_quiet delete firewall.dockerd
+			uci_quiet delete firewall.${zone}_wan
+			uci_quiet delete firewall.lan_to_${zone}
+			uci_quiet delete firewall.${zone}_to_lan
 		fi
-		uci_quiet commit firewall
 	fi
+
+	# 同步清理旧版脚本可能残留在 lan zone 中的 docker 接口
+	local lan_zone
+	lan_zone="$(find_lan_zone)"
+	if [ -n "$lan_zone" ]; then
+		local lan_nets
+		lan_nets="$(uci -q get firewall.${lan_zone}.network)"
+		case " ${lan_nets} " in
+			*" ${iface} "*)
+				uci_quiet del_list firewall.${lan_zone}.network="${iface}"
+				fw_changed=1
+				;;
+		esac
+	fi
+
+	[ "$fw_changed" -eq 1 ] && uci_quiet commit firewall
 
 	reload_config
 }

@@ -18,16 +18,42 @@
 -luci-app-bandix
 -luci-i18n-bandix-zh-cn
 
+# --- Optional conflict / redundancy exclusions (按需取消注释) ---
+# 上游同时包含 daeuniverse (eBPF) 与 nikki (mihomo TProxy/TUN) 两套透明代理，运行时不可同时启用；
+# 若已确定主力方案，可取消对应注释以精简固件并防止误开冲突：
+# -luci-app-daeuniverse
+# -luci-i18n-daeuniverse-zh-cn
+# -luci-app-nikki
+# -luci-i18n-nikki-zh-cn
+#
+# 上游默认包含多个挂钩 TC/eBPF 或专用场景插件，如不需要可按需剔除，减少数据面叠加风险：
+# -luci-app-appdpi
+# -luci-i18n-appdpi-zh-cn
+# 控制tplin
+# -luci-app-vc100
+# -luci-i18n-vc100-zh-cn
+# -luci-app-ap-modem
+# -luci-i18n-ap-modem-zh-cn
+
 # --- Add packages from official OpenWrt / OpenWrt-Add feeds ---
+# Tailscale：vantage-tailscale 为 Vantage 主题仪表盘只读状态卡片（切到 Argon 时不显示），
+# tailscale-community 为完整管理控制面板，两者互补不冲突。
 luci-app-vantage-tailscale
 luci-i18n-vantage-tailscale-zh-cn
+luci-app-tailscale-community
+luci-i18n-tailscale-community-zh-cn
+
+# 主题：OpenWrt 25.12 的 luci-theme-argon v3+ 已内置配置面板，不再需要独立 luci-app-argon-config；
+# 移除旧配置包以避免拉入 luci-compat/Lua 依赖（与 YAOF 纯 JS LuCI 冲突）或在构建时被静默跳过。
 luci-theme-argon
-luci-app-argon-config
-luci-i18n-argon-config-zh-cn
+# luci-app-argon-config
+# luci-i18n-argon-config-zh-cn
+
 ca-bundle
 luci-app-watchcat
 luci-i18n-watchcat-zh-cn
-luci-app-tailscale-community
-luci-i18n-tailscale-community-zh-cn
-luci-app-samba4
-luci-i18n-samba4-zh-cn
+
+# Samba4 体积与内存占用较大，已移至 custom/packages.x86_64 与 custom/packages.nanopi-r5c，
+# 避免编入 R2S/R2C 等 1GB 内存设备；若所有平台都需要共享，可取消下方注释：
+# luci-app-samba4
+# luci-i18n-samba4-zh-cn
