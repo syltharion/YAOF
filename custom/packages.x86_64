@@ -5,13 +5,8 @@
 # 注意：两套多 WAN 路由机制不可在运行时同时开启；若确定长期只用 mwan3，可取消下方注释剔除：
 # -luci-app-ecmp-optimizer
 
-# Docker & Terminal (X86 Only)
-docker
-dockerd
-docker-compose
-luci-app-dockerman
-luci-i18n-dockerman-zh-cn
-ttyd
+# 注：Docker 与容器终端相关插件（docker / dockerd / docker-compose / luci-app-dockerman / ttyd）
+# 已抽离至 custom/packages.docker，默认不编入固件，可通过环境变量 INCLUDE_DOCKER=true 或在 Actions 中勾选 include_docker 启用。
 
 # File Sharing (从 custom/packages.common 移至 X86/R5C，避免占用 R2S/R2C 等小内存设备资源)
 luci-app-samba4

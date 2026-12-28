@@ -1,0 +1,8 @@
+# Optional Docker package set, enabled when INCLUDE_DOCKER=true (or GitHub Actions include_docker=true).
+# Applied by custom/hooks.sh together with the custom/dockerd-nftables/ overlay.
+docker
+dockerd
+docker-compose
+luci-app-dockerman
+luci-i18n-dockerman-zh-cn
+ttyd

@@ -6,17 +6,40 @@
 CUSTOM_DIR="${ROOT_DIR}/custom"
 CUSTOM_FEED_BASE_URL="${CUSTOM_FEED_BASE_URL:-https://syltharion.github.io/openwrt-feed}"
 CUSTOM_FEED_KEY_NAME="openwrt-feed.pem"
-# 按平台分配默认 rootfs 大小（支持通过环境变量 ROOTFS_PARTSIZE 覆盖）：
-# X86（含 Docker/Samba4）与 R5C（eMMC + Samba4）默认 2048MB，其余 ARM 设备默认 1024MB 以加快刷写/升级。
-if [ -z "${ROOTFS_PARTSIZE:-}" ]; then
-    case "${TARGET:-}:${PROFILE:-}" in
-        x86:*|*:friendlyarm_nanopi-r5c)
-            ROOTFS_PARTSIZE="2048"
+CUSTOM_IMAGE_SUFFIX="${CUSTOM_IMAGE_SUFFIX:-}"
+
+_custom_is_truthy() {
+    case "${1:-}" in
+        1|[Tt][Rr][Uu][Ee]|[Yy][Ee][Ss]|[Oo][Nn])
+            return 0
             ;;
         *)
-            ROOTFS_PARTSIZE="1024"
+            return 1
             ;;
     esac
+}
+
+if _custom_is_truthy "${INCLUDE_DOCKER:-false}"; then
+    CUSTOM_DOCKER_ENABLED=1
+else
+    CUSTOM_DOCKER_ENABLED=0
+fi
+
+# 按平台与功能开关分配默认 rootfs 大小（支持通过环境变量 ROOTFS_PARTSIZE 覆盖）：
+# 启用 Docker、X86 或 R5C（eMMC + Samba4）默认 2048MB，其余 ARM 设备默认 1024MB 以加快刷写/升级。
+if [ -z "${ROOTFS_PARTSIZE:-}" ]; then
+    if [ "$CUSTOM_DOCKER_ENABLED" -eq 1 ]; then
+        ROOTFS_PARTSIZE="2048"
+    else
+        case "${TARGET:-}:${PROFILE:-}" in
+            x86:*|*:friendlyarm_nanopi-r5c)
+                ROOTFS_PARTSIZE="2048"
+                ;;
+            *)
+                ROOTFS_PARTSIZE="1024"
+                ;;
+        esac
+    fi
 fi
 REQUIRED_CUSTOM_PKGS=""
 
@@ -110,11 +133,24 @@ custom_prepare_build() {
         fi
     fi
 
-    if printf '%s\n' $PACKAGES | grep -qxF "dockerd" && [ -d "${CUSTOM_DIR}/dockerd-nftables" ]; then
-        log "Applying native nftables dockerd init/config overlay..."
-        cp -af "${CUSTOM_DIR}/dockerd-nftables/." "$OVERLAY_DIR/"
-        chmod 0755 "${OVERLAY_DIR}/etc/init.d/dockerd"
-        chmod 0644 "${OVERLAY_DIR}/etc/config/dockerd"
+    if [ "$CUSTOM_DOCKER_ENABLED" -eq 1 ]; then
+        log "Docker enabled (INCLUDE_DOCKER=${INCLUDE_DOCKER}): loading custom/packages.docker"
+        _custom_apply_package_file "${CUSTOM_DIR}/packages.docker" 0
+    else
+        log "Docker disabled (default; set INCLUDE_DOCKER=true to enable)"
+    fi
+
+    if printf '%s\n' $PACKAGES | grep -qxF "dockerd"; then
+        if [ -d "${CUSTOM_DIR}/dockerd-nftables" ]; then
+            log "Applying native nftables dockerd init/config overlay..."
+            cp -af "${CUSTOM_DIR}/dockerd-nftables/." "$OVERLAY_DIR/"
+            chmod 0755 "${OVERLAY_DIR}/etc/init.d/dockerd"
+            chmod 0644 "${OVERLAY_DIR}/etc/config/dockerd"
+        fi
+        case "$CUSTOM_IMAGE_SUFFIX" in
+            *-docker*) ;;
+            *) CUSTOM_IMAGE_SUFFIX="${CUSTOM_IMAGE_SUFFIX}-docker" ;;
+        esac
     fi
 }
 
@@ -126,5 +162,11 @@ custom_post_check() {
                 die "Required custom feed package was skipped during image build: ${req_pkg}. See ${BUILD_LOG}"
             fi
         done
+    fi
+
+    if [ "$CUSTOM_DOCKER_ENABLED" -eq 1 ] && [ -n "$SKIPPED_PACKAGES" ]; then
+        if printf '%s\n' $SKIPPED_PACKAGES | grep -qxF -- "dockerd"; then
+            die "Docker was enabled (INCLUDE_DOCKER=${INCLUDE_DOCKER}) but dockerd was skipped during image build. See ${BUILD_LOG}"
+        fi
     fi
 }

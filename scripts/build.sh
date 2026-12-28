@@ -222,7 +222,7 @@ fi
 find "$IB_BIN_DIR" -type f -name "$MATCH_PATTERN" | while read -r img; do
     fname=$(basename "$img")
     clean_suffix=$(echo "$fname" | sed -E "s/^openwrt-.*-${TARGET}-${SUBTARGET}-${PROFILE}-//")
-    out_name="YAOF-${PLATFORM_LABEL}-${VERSION}-${DATE_STR}-${clean_suffix}"
+    out_name="YAOF-${PLATFORM_LABEL}${CUSTOM_IMAGE_SUFFIX:-}-${VERSION}-${DATE_STR}-${clean_suffix}" # [custom] 允许通过 custom/hooks.sh 附加固件标识（如 -docker）
     cp -f "$img" "${OUTPUT_DIR}/${out_name}"
     log "Saved: ${out_name}"
 done

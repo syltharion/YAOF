@@ -10,6 +10,11 @@ on:
         required: false
         type: string
         default: "latest"
+      include_docker:
+        description: "Include Docker plugins (docker, dockerd, docker-compose, luci-app-dockerman, ttyd)"
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   build:
@@ -20,3 +25,4 @@ jobs:
     with:
       targets: "X86"
       version: ${{ inputs.version || 'latest' }}
+      include_docker: ${{ inputs.include_docker }}

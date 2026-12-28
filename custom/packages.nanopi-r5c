@@ -11,13 +11,7 @@
 #   -wpad-basic-mbedtls
 #   -kmod-rtw88-8822ce
 #   -rtl8822ce-firmware
-# - 若需在 R5C 上额外启用网页终端或 Docker：
-#   ttyd
-#   docker
-#   dockerd
-#   docker-compose
-#   luci-app-dockerman
-#   luci-i18n-dockerman-zh-cn
+# - 若需在 R5C 上启用 Docker（含容器终端 ttyd），无需修改本文件，在 OpenWrt-Matrix 中勾选 include_docker 或本地设置 INCLUDE_DOCKER=true 即可
 # - 若需针对 R5C 单独追加自定义源“必填校验”包，可新建 custom/packages.feed.nanopi-r5c
 # - 若需针对 R5C 单独覆盖配置文件（如 etc/uci-defaults/），可新建目录 custom/files.nanopi-r5c/
 
