@@ -11,6 +11,7 @@
 
 # Local worktrees & scratch dirs
 /flowcone/
+/package/
 /startup-backup-*/
 
 # OS & Editor temp files
