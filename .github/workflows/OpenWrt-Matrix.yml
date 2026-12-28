@@ -100,6 +100,10 @@ jobs:
             echo "matrix=$(echo "$all_targets" | jq -c '{include: .}')" >> "$GITHUB_OUTPUT"
           else
             filtered=$(echo "$all_targets" | jq --arg targets "$inputs_targets" '[.[] | select(.name as $name | ($targets | split(",") | map(gsub(" "; "")) | index($name))) ]')
+            if [ "$(echo "$filtered" | jq length)" -eq 0 ]; then
+              echo "::error::No matching targets for '${inputs_targets}'. Supported: X86,R2S,R2C,R3S,R4S,R5C"
+              exit 1
+            fi
             echo "matrix=$(echo "$filtered" | jq -c '{include: .}')" >> "$GITHUB_OUTPUT"
           fi
 

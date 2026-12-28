@@ -29,55 +29,56 @@ CUSTOM_IMAGE_SUFFIX="${CUSTOM_IMAGE_SUFFIX:-}"
 # 记录所有标了 "!" 的必填包，构建结束后用于校验是否被静默跳过
 REQUIRED_CUSTOM_PKGS=""
 
-# ------------------------------------------------------------------------------
-# 判断一个值是否为“真”（支持 1 / true / yes / on，不区分大小写）
-# 在 Shell 里 return 0 表示“成功/真”，return 1 表示“失败/假”
-# ------------------------------------------------------------------------------
-_custom_is_truthy() {
-    case "${1:-}" in
-        1|[Tt][Rr][Uu][Ee]|[Yy][Ee][Ss]|[Oo][Nn])
-            return 0
+# 根据 INCLUDE_DOCKER 环境变量决定是否开启 Docker（1=开启，0=关闭；支持 1/true/yes/on，不区分大小写）
+case "${INCLUDE_DOCKER:-false}" in
+    1|[Tt][Rr][Uu][Ee]|[Yy][Ee][Ss]|[Oo][Nn])
+        CUSTOM_DOCKER_ENABLED=1
+        ;;
+    *)
+        CUSTOM_DOCKER_ENABLED=0
+        ;;
+esac
+
+# 按平台与功能开关分配默认根分区（rootfs）大小（单位：MB）：
+# 启用 Docker、X86 或 NanoPi R5C 默认 2048 MB，其余 ARM 设备（R2S/R2C/R3S/R4S）默认 1024 MB。
+if [ -z "${ROOTFS_PARTSIZE:-}" ]; then
+    case "${CUSTOM_DOCKER_ENABLED}:${TARGET:-}:${PROFILE:-}" in
+        1:*|*:x86:*|*:*:friendlyarm_nanopi-r5c)
+            ROOTFS_PARTSIZE="2048"
             ;;
         *)
-            return 1
+            ROOTFS_PARTSIZE="1024"
             ;;
     esac
-}
-
-# 根据 INCLUDE_DOCKER 环境变量决定是否开启 Docker（1=开启，0=关闭）
-if _custom_is_truthy "${INCLUDE_DOCKER:-false}"; then
-    CUSTOM_DOCKER_ENABLED=1
-else
-    CUSTOM_DOCKER_ENABLED=0
 fi
 
 # ------------------------------------------------------------------------------
-# 按平台与功能开关分配默认根分区（rootfs）大小（单位：MB）
-# - 若外部未手动指定 ROOTFS_PARTSIZE：
-#   * 开启 Docker、X86 平台、NanoPi R5C 默认 2048 MB（空间更充裕）
-#   * 其余 ARM 设备（R2S/R2C/R3S/R4S）默认 1024 MB（缩小镜像体积、加快刷机速度）
-# ------------------------------------------------------------------------------
-if [ -z "${ROOTFS_PARTSIZE:-}" ]; then
-    if [ "$CUSTOM_DOCKER_ENABLED" -eq 1 ]; then
-        ROOTFS_PARTSIZE="2048"
-    else
-        case "${TARGET:-}:${PROFILE:-}" in
-            x86:*|*:friendlyarm_nanopi-r5c)
-                ROOTFS_PARTSIZE="2048"
-                ;;
-            *)
-                ROOTFS_PARTSIZE="1024"
-                ;;
-        esac
-    fi
-fi
-
-# ------------------------------------------------------------------------------
-# 将 OpenWrt 官方 Profile 名转换为简短的设备标识，用于匹配 packages.conf 中的分段名
+# 将 OpenWrt 官方 Profile 名转换为简短设备标识，用于匹配 packages.conf 中的分段名
 # 例如：friendlyarm_nanopi-r5c -> nanopi-r5c，generic -> x86-64
 # ------------------------------------------------------------------------------
 _custom_device_label() {
-    printf '%s' "${1:-}" | sed 's/^friendlyarm_nanopi-/nanopi-/; s/^generic$/x86-64/'
+    case "${1:-}" in
+        generic)              printf 'x86-64' ;;
+        friendlyarm_nanopi-*) printf 'nanopi-%s' "${1#friendlyarm_nanopi-}" ;;
+        *)                    printf '%s' "${1:-}" ;;
+    esac
+}
+
+# ------------------------------------------------------------------------------
+# 从空格分隔的包列表中移除指定包名，通过全局变量 _CUSTOM_LIST_RESULT 与 _CUSTOM_LIST_FOUND 返回结果
+# 参数：$1 = 原始列表字符串，$2 = 要移除的包名
+# ------------------------------------------------------------------------------
+_custom_list_remove() {
+    local list="$1" target="$2" kept="" item
+    _CUSTOM_LIST_FOUND=0
+    for item in $list; do
+        if [ "$item" = "$target" ]; then
+            _CUSTOM_LIST_FOUND=1
+        else
+            kept="${kept}${kept:+ }${item}"
+        fi
+    done
+    _CUSTOM_LIST_RESULT="$kept"
 }
 
 # ------------------------------------------------------------------------------
@@ -88,8 +89,7 @@ _custom_device_label() {
 # ------------------------------------------------------------------------------
 _custom_apply_entry() {
     local entry="$1"
-    local is_required=0
-    local target kept pkg found req_kept req_pkg
+    local is_required=0 target
 
     # 检查是否以 "!" 开头：是则标记为必填包，并去掉开头的 "!"
     if [[ "$entry" == !* ]]; then
@@ -99,47 +99,29 @@ _custom_apply_entry() {
     [ -n "$entry" ] || return 0
 
     if [[ "$entry" == -* ]]; then
-        # 情况 1：以 "-" 开头，表示要剔除某个包
+        # 情况 1：以 "-" 开头，表示剔除某个包
         target="${entry#-}"
-        kept=""
-        found=0
-        # 遍历当前 PACKAGES，过滤掉 target
-        for pkg in $PACKAGES; do
-            if [ "$pkg" = "$target" ]; then
-                found=1
-            else
-                kept="${kept}${kept:+ }${pkg}"
-            fi
-        done
-        PACKAGES="$kept"
+        _custom_list_remove "$PACKAGES" "$target"
+        PACKAGES="$_CUSTOM_LIST_RESULT"
+        local found="$_CUSTOM_LIST_FOUND"
 
         # 同步从必填校验清单中移除（防止既要剔除又要校验）
-        req_kept=""
-        for req_pkg in $REQUIRED_CUSTOM_PKGS; do
-            [ "$req_pkg" = "$target" ] && continue
-            req_kept="${req_kept}${req_kept:+ }${req_pkg}"
-        done
-        REQUIRED_CUSTOM_PKGS="$req_kept"
+        _custom_list_remove "$REQUIRED_CUSTOM_PKGS" "$target"
+        REQUIRED_CUSTOM_PKGS="$_CUSTOM_LIST_RESULT"
 
-        # 如果原本列表里没找到 target，说明可能是设备自带的默认包，追加 "-pkg" 让 ImageBuilder 剔除它
-        case " ${PACKAGES} " in
-            *" ${entry} "*) ;;
-            *)
-                if [ "$found" -eq 0 ]; then
-                    PACKAGES="${PACKAGES}${PACKAGES:+ }${entry}"
-                fi
-                ;;
-        esac
+        # 如果原本列表里没找到 target，说明可能是设备默认包，追加 "-pkg" 让 ImageBuilder 剔除它
+        if [ "$found" -eq 0 ]; then
+            case " ${PACKAGES} " in
+                *" ${entry} "*) ;;
+                *) PACKAGES="${PACKAGES}${PACKAGES:+ }${entry}" ;;
+            esac
+        fi
     else
         # 情况 2：普通添加包。先检查上游是否写过 "-pkg"，有的话先删掉排除项
-        kept=""
-        for pkg in $PACKAGES; do
-            [ "$pkg" = "-${entry}" ] && continue
-            kept="${kept}${kept:+ }${pkg}"
-        done
-        PACKAGES="$kept"
+        _custom_list_remove "$PACKAGES" "-${entry}"
+        PACKAGES="$_CUSTOM_LIST_RESULT"
 
-        # 去重后追加到 PACKAGES（用两侧加空格的 case 匹配整词，避免子串误判）
+        # 去重后追加到 PACKAGES（两侧加空格匹配整词，避免子串误判）
         case " ${PACKAGES} " in
             *" ${entry} "*) ;;
             *) PACKAGES="${PACKAGES}${PACKAGES:+ }${entry}" ;;
@@ -167,9 +149,8 @@ _custom_apply_section() {
     local current_section="" line
     # 逐行读取文件（IFS= 保留行首尾空格，|| [ -n "$line" ] 防止最后一行无换行符时漏读）
     while IFS= read -r line || [ -n "$line" ]; do
-        # 去掉 "#" 及之后的注释内容
+        # 去掉 "#" 及之后的注释内容，再去掉行首尾空白（纯 Bash 写法）
         line="${line%%#*}"
-        # 去掉行首和行尾的所有空白字符（纯 Bash 写法，无需启动外部进程）
         line="${line#"${line%%[![:space:]]*}"}"
         line="${line%"${line##*[![:space:]]}"}"
         [ -n "$line" ] || continue
@@ -234,20 +215,22 @@ custom_prepare_build() {
     fi
 
     # 4. 仅当最终包列表里确实包含 dockerd 时，才注入原生 nftables 配置并附加 -docker 文件名后缀
-    if printf '%s\n' $PACKAGES | grep -qxF "dockerd"; then
-        if [ -d "${CUSTOM_DIR}/dockerd-nftables" ]; then
-            log "Applying native nftables dockerd init/config overlay..."
-            cp -af "${CUSTOM_DIR}/dockerd-nftables/." "$OVERLAY_DIR/"
-            # 确保 init.d 启动脚本有可执行权限（0755），配置文件为普通读写权限（0644）
-            chmod 0755 "${OVERLAY_DIR}/etc/init.d/dockerd"
-            chmod 0644 "${OVERLAY_DIR}/etc/config/dockerd"
-        fi
-        # 为固件文件名加上 -docker 后缀（避免覆盖同一 Release 下不带 Docker 的版本）
-        case "$CUSTOM_IMAGE_SUFFIX" in
-            *-docker*) ;;
-            *) CUSTOM_IMAGE_SUFFIX="${CUSTOM_IMAGE_SUFFIX}-docker" ;;
-        esac
-    fi
+    case " ${PACKAGES} " in
+        *" dockerd "*)
+            if [ -d "${CUSTOM_DIR}/dockerd-nftables" ]; then
+                log "Applying native nftables dockerd init/config overlay..."
+                cp -af "${CUSTOM_DIR}/dockerd-nftables/." "$OVERLAY_DIR/"
+                # 确保 init.d 启动脚本有可执行权限（0755），配置文件为普通读写权限（0644）
+                chmod 0755 "${OVERLAY_DIR}/etc/init.d/dockerd"
+                chmod 0644 "${OVERLAY_DIR}/etc/config/dockerd"
+            fi
+            # 为固件文件名加上 -docker 后缀（避免覆盖同一 Release 下不带 Docker 的版本）
+            case "$CUSTOM_IMAGE_SUFFIX" in
+                *-docker*) ;;
+                *) CUSTOM_IMAGE_SUFFIX="${CUSTOM_IMAGE_SUFFIX}-docker" ;;
+            esac
+            ;;
+    esac
 }
 
 # ------------------------------------------------------------------------------
@@ -259,9 +242,11 @@ custom_post_check() {
         local req_pkg
         for req_pkg in $REQUIRED_CUSTOM_PKGS; do
             # 如果任一必填包出现在 SKIPPED_PACKAGES 中，立即报错中止，拒绝产出缺包固件
-            if printf '%s\n' $SKIPPED_PACKAGES | grep -qxF -- "$req_pkg"; then
-                die "Required custom package was skipped during image build: ${req_pkg}. See ${BUILD_LOG}"
-            fi
+            case " ${SKIPPED_PACKAGES} " in
+                *" ${req_pkg} "*)
+                    die "Required custom package was skipped during image build: ${req_pkg}. See ${BUILD_LOG}"
+                    ;;
+            esac
         done
     fi
 }
