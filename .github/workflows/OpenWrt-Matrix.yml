@@ -22,7 +22,7 @@ on:
         description: "Select target platforms (comma separated, e.g. X86,R2S,R2C,R3S,R4S,R5C ;leave blank for all)"
         required: false
         type: string
-        default: ""
+        default: "X86"
       version:
         description: "OpenWrt version (e.g. 25.12.6 or leave blank for latest 25.x)"
         required: false
